@@ -66,6 +66,17 @@ suite "Levenberg-Marquardt":
     check holder.fit.status.converged
     check close(holder.fit.ssr, 5.400214650161578, 1e-9)
 
+  test "damping options that would never stop raise ValueError":
+    # λ = 0 never grows, and an infinite lambdaMax is never passed.
+    expect ValueError:
+      discard levenbergMarquardt(
+        expDecay, x, y, w, [1.0, 0.1], [true, true], LMOptions(lambda0: 0.0)
+      )
+    expect ValueError:
+      discard levenbergMarquardt(
+        expDecay, x, y, w, [1.0, 0.1], [true, true], LMOptions(lambdaMax: Inf)
+      )
+
   test "non-finite start is reported":
     let r = levenbergMarquardt(expDecay, [1.0], [NaN], [1.0], [1.0, 1.0], [true, true])
     check r.status == lmBadStart

@@ -108,6 +108,12 @@ proc lmCore[V, M, B, R; F](
   ## The body of `levenbergMarquardt` for either container; `a` is workspace
   ## of the matrix type matching `V`.
   assert x.len == y.len and x.len == w.len
+  # λ grows tenfold per rejected step until it passes lambdaMax, which it
+  # never does from 0 or towards an infinite limit.
+  if not (opts.lambda0 > 0.0 and opts.lambda0 < Inf):
+    raise newException(ValueError, "LMOptions.lambda0 must be positive and finite")
+  if not (opts.lambdaMax < Inf):
+    raise newException(ValueError, "LMOptions.lambdaMax must be finite")
   let n = p0.len
   var p = p0
   for j in 0 ..< n:

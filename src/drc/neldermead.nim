@@ -51,6 +51,8 @@ proc nmCore[V, B, R; F](f: F, p0: V, free: B, lower, upper: V, opts: NMOptions):
 
   # Initial simplex: the start plus a 10% step (or 0.1 from zero) along each
   # free axis, stepping down instead where that would cross the upper bound.
+  # In a box narrower than the step, go to its farther side, so that the
+  # vertex never repeats the start.
   var
     simplex = newSeq[V](m + 1)
     values = newSeq[float](m + 1)
@@ -66,8 +68,12 @@ proc nmCore[V, B, R; F](f: F, p0: V, free: B, lower, upper: V, opts: NMOptions):
       simplex[i][j] =
         if start[j] + step <= upper[j]:
           start[j] + step
+        elif start[j] - step >= lower[j]:
+          start[j] - step
+        elif upper[j] - start[j] >= start[j] - lower[j]:
+          upper[j]
         else:
-          max(start[j] - step, lower[j])
+          lower[j]
     values[i] = eval(simplex[i])
 
   proc along(a, b: V, t: float): V =

@@ -919,6 +919,16 @@ proc standardisedResiduals[F, V](fn: F, x, y, w: openArray[float], p: V): seq[fl
     if w[i] > 0.0:
       result[i] = sqrt(w[i]) * (y[i] - fn(x[i], p, grad))
 
+proc robustScale(residuals, w: openArray[float], scaleFloor: float): float =
+  ## The MAD scale of the residuals with non-zero weight, at least `scaleFloor`.
+  var used: seq[float]
+  for i in 0 ..< residuals.len:
+    if w[i] > 0.0:
+      used.add residuals[i]
+  # Without the floor, a fit through more than half the points to rounding
+  # error would get a scale of ~1e-12 and reject every other point.
+  max(madScale(used), scaleFloor)
+
 type IrlsResult[R] = object
   fit: R ## an `LMResult` (one curve) or `LMDynResult` (a joint fit)
   scale: float
@@ -944,17 +954,9 @@ proc irls[F, V, B, R](
   ## residuals by less than `tol` (relative).
   result.fit = start
   result.residuals = standardisedResiduals(fn, x, y, w, start.params)
-  var
-    used: seq[float]
-    robustW = newSeq[float](x.len)
+  var robustW = newSeq[float](x.len)
   for _ in 1 .. opts.irlsMaxIter:
-    used.setLen 0
-    for i in 0 ..< x.len:
-      if w[i] > 0.0:
-        used.add result.residuals[i]
-    # Without the floor, a fit through more than half the points to rounding
-    # error would get a scale of ~1e-12 and reject every other point.
-    result.scale = max(madScale(used), scaleFloor)
+    result.scale = robustScale(result.residuals, w, scaleFloor)
     if not (result.scale > 0.0):
       # Only when the responses are all equal and fitted exactly: nothing to reweight.
       result.converged = true
@@ -965,7 +967,11 @@ proc irls[F, V, B, R](
       fn, x, y, robustW, result.fit.params, free, lower, upper, opts.lm
     )
     if result.fit.status in {lmStalled, lmBadStart}:
-      return # these weights cannot be fitted; unchanged residuals would look converged
+      # These weights cannot be fitted, and unchanged residuals would look
+      # converged. Report the residuals and scale of the parameters returned.
+      result.residuals = standardisedResiduals(fn, x, y, w, result.fit.params)
+      result.scale = robustScale(result.residuals, w, scaleFloor)
+      return
     let residuals = standardisedResiduals(fn, x, y, w, result.fit.params)
     var change, size = 0.0
     for i in 0 ..< x.len:

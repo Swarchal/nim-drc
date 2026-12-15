@@ -82,6 +82,7 @@ suite "F distribution":
     check fTail(0.0, 3, 4) == 1.0
     check fTail(-1.0, 3, 4) == 1.0
     check fTail(Inf, 3, 4) == 0.0
+    check fTail(1e307, 100, 5) == 0.0 # df1·f overflows; R's pf gives 0
     check fTail(1.0, 0, 4).isNaN
 
 suite "joint fits match R nls (DNase)":
@@ -440,6 +441,27 @@ suite "joint fits: input checks":
     let pooled = fitLL4Multi(doses, dnaseDensity, newSeq[int](doses.len))
     let t = fTest(pooled, parallel)
     check t.df1 == 2 and t.p < 0.05
+    # The fixed-parameter checks apply when the curve ids differ too.
+    let fixedBottom = fitLL4Multi(doses, dnaseDensity, curve, fixed = [(Bottom, 0.05)])
+    expect ValueError:
+      discard fTest(pooled, fixedBottom)
+    # A curve of the full fit split between curves of the reduced fit.
+    expect ValueError:
+      discard fTest(parallel, pooled)
+    # A parameter shared by the full fit is per curve in the reduced fit.
+    let half = block:
+      var ids = newSeq[int](doses.len)
+      for i, c in curve:
+        ids[i] = c div 2
+      ids
+    let halfSeparate = fitLL4Multi(doses, dnaseDensity, half)
+    let commonHill = fitLL4Multi(doses, dnaseDensity, curve, shared = {Hill})
+    expect ValueError:
+      discard fTest(halfSeparate, commonHill)
+    # Bounds wider than the full fit's.
+    let bounded = fitLL4Multi(doses, dnaseDensity, curve, bounds = [(Hill, 0.0 .. 5.0)])
+    expect ValueError:
+      discard fTest(parallel, bounded)
 
 suite "MultiFit accessors":
   let (doses, curve) = dnase()

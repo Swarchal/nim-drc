@@ -83,6 +83,20 @@ suite "bounded optimisers":
     check abs(r.params[1]) < 1e-6
     check r.params[0] <= 2.0 and r.params[1] >= 0.0
 
+  test "Nelder–Mead moves a start on the bound of a box narrower than its step":
+    # The 10% step from 1.0 leaves [1, 1.05] on both sides.
+    let r = nelderMead(
+      proc(p: array[2, float]): float =
+        (p[0] - 3.0) ^ 2 + (p[1] - 1.04) ^ 2,
+      [0.0, 1.0],
+      [true, true],
+      [-Inf, 1.0],
+      [Inf, 1.05],
+    )
+    check r.converged
+    check abs(r.params[0] - 3.0) < 1e-6
+    check abs(r.params[1] - 1.04) < 1e-6
+
 suite "fitLL4 with bounds: ryegrass":
   # References from R: nls(y ~ b + (t-b)/(1+10^((l-x)*h)), algorithm = "port",
   # lower = ..., upper = ...). Its standard errors treat parameters at a

@@ -886,17 +886,44 @@ proc fTest*(reduced, full: MultiFit): FTest =
     raise newException(ValueError, "an F test needs least-squares fits")
   if reduced.dataHash != full.dataHash:
     raise newException(ValueError, "the fits are not to the same data")
-  if reduced.curveIds == full.curveIds:
-    if not (reduced.shared >= full.shared and reduced.fixed >= full.fixed):
+  # Each curve of the full fit must lie within one curve of the reduced fit.
+  var reducedCurveOf = newSeq[int](full.curves.len)
+  for k in 0 ..< reducedCurveOf.len:
+    reducedCurveOf[k] = -1
+  for k, fullCurve in full.curveIds:
+    let reducedCurve = reduced.curveIds[k]
+    if reducedCurveOf[fullCurve] == -1:
+      reducedCurveOf[fullCurve] = reducedCurve
+    elif reducedCurveOf[fullCurve] != reducedCurve:
       raise newException(
         ValueError,
-        "the reduced fit must share and fix at least " &
-          "the parameters the full fit does",
+        "curve " & $fullCurve &
+          " of the full fit is split between curves of the reduced fit",
       )
-    for param in full.fixed:
-      if reduced.fixedValues[ord(param)] != full.fixedValues[ord(param)]:
-        raise
-          newException(ValueError, "the fits fix " & $param & " at different values")
+  if not (reduced.fixed >= full.fixed):
+    raise newException(
+      ValueError, "the reduced fit must fix at least the parameters the full fit does"
+    )
+  for param in full.fixed:
+    if reduced.fixedValues[ord(param)] != full.fixedValues[ord(param)]:
+      raise newException(ValueError, "the fits fix " & $param & " at different values")
+  # A parameter shared by the full fit's curves must be one value in the
+  # reduced fit too, unless that has only one curve.
+  if reduced.curves.len > 1 and not (reduced.shared >= full.shared):
+    raise newException(
+      ValueError, "the reduced fit must share at least the parameters the full fit does"
+    )
+  for param in DrcParam:
+    if param notin reduced.fixed and (
+      reduced.lower[param] < full.lower[param] or
+      reduced.upper[param] > full.upper[param]
+    ):
+      raise newException(
+        ValueError,
+        "the reduced fit's bounds on " & $param & " are wider than the full fit's",
+      )
+  if full.df == 0:
+    raise newException(ValueError, "the full fit has no residual degrees of freedom")
   if not (reduced.df > full.df):
     raise newException(
       ValueError, "the reduced fit must have more residual degrees of freedom"

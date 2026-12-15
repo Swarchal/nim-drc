@@ -33,6 +33,10 @@ suite "Student's t":
       check close(studentTCdf(ts[i], 4.0), expected[i])
     check close(studentTCdf(1.5, 1.0), 0.81283295818900125)
     check close(studentTCdf(40.0, 3.0), 0.9999828096596054)
+    # Where t² overflows: R's pt gives 1 and 0.
+    check studentTCdf(Inf, 5.0) == 1.0
+    check studentTCdf(-Inf, 5.0) == 0.0
+    check studentTCdf(-1e160, 3.0) == 0.0
 
   test "quantile matches R qt":
     let ps = [0.975, 0.995, 0.9, 0.6]

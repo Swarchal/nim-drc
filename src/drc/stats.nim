@@ -69,6 +69,8 @@ func incompleteBeta*(a, b, x: float, y = 1.0 - x): float =
 func studentTTail(t, df: float): float =
   ## P(T > t) for t ≥ 0, computed directly so small tails keep their precision.
   let t2 = t * t
+  if t2 == Inf:
+    return 0.0 # also when t² overflows, where df/(df + t²) would be Inf/Inf
   0.5 * incompleteBeta(0.5 * df, 0.5, df / (df + t2), t2 / (df + t2))
 
 func studentTPdf(t, df: float): float =
@@ -222,6 +224,8 @@ func fTail*(f, df1, df2: float): float =
   if f == Inf:
     return 0.0
   let d = df2 + df1 * f
+  if d == Inf:
+    return 0.0 # df1·f overflowed: far into the tail
   incompleteBeta(0.5 * df2, 0.5 * df1, df2 / d, df1 * f / d)
 
 func gaussianLogLik*(ssr: float, n: int, sumLogWeights = 0.0): float =
